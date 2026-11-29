@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Акт неисправности ТМЦ</title>
+<style>
+  body{font-family:sans-serif;background:#f2f4f7;margin:0;padding:12px;color:#1f2937}
+  .box{max-width:600px;margin:0 auto;background:#fff;padding:18px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  h2{margin:0 0 15px;font-size:20px;text-align:center}
+  details{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;margin-bottom:15px}
+  summary{font-weight:700;color:#1d4ed8;cursor:pointer}
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+  input,textarea{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:15px;box-sizing:border-box}
+  textarea{min-height:65px}
+  .prev{background:#f9fafb;border:1px dashed #9ca3af;padding:8px;border-radius:6px;margin-top:4px;font-size:14px}
+  .btn{width:100%;padding:14px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-size:16px;font-weight:600;margin-top:18px;cursor:pointer}
+  .st{font-size:13px;color:#059669;margin-top:5px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>Акт фиксации неисправности</h2>
+  <details open id="cfg">
+    <summary>⚙️ Настройки: База CSV и Подписи</summary>
+    <label>1. Выберите CSV-файлы из Excel (магазины и ТМЦ)</label>
+    <input type="file" id="csv" accept=".csv,.txt" multiple>
+    <div class="st" id="db-st">База не загружена</div>
+
+    <label>Системотехник (ФИО и подпись)</label>
+    <input type="text" id="f1" value="Клыпин И.В.">
+    <input type="file" id="s1" accept="image/*" style="margin-top:4px">
+    <div class="st" id="st1"></div>
+
+    <label>Инженер ДТО (ФИО и подпись)</label>
+    <input type="text" id="f2" value="Орлов Е.В.">
+    <input type="file" id="s2" accept="image/*" style="margin-top:4px">
+    <div class="st" id="st2"></div>
+
+    <label>ГИ / ЗГИ (Должность, ФИО и подпись)</label>
+    <div style="display:flex;gap:6px">
+      <input type="text" id="r3" value="ГИ" style="width:30%">
+      <input type="text" id="f3" value="Зубачев С.Н." style="width:70%">
+    </div>
+    <input type="text" id="t3" value="Онлайн" style="margin-top:4px">
+    <input type="file" id="s3" accept="image/*" style="margin-top:4px">
+    <div class="st" id="st3"></div>
+  </details>
+
+  <label>Дата акта</label>
+  <input type="date" id="dt">
+
+  <label>Номер магазина</label>
+  <input type="text" id="sh" placeholder="Например: 1423">
+  <div class="prev" id="psh">Введите номер магазина...</div>
+
+  <label>Код или название ТМЦ</label>
+  <input type="text" id="tm" list="dl" placeholder="Например: 5369 или Сканер">
+  <datalist id="dl"></datalist>
+  <div class="prev" id="ptm">Введите код ТМЦ...</div>
+
+  <label>Описание неисправности</label>
+  <textarea id="dsc" placeholder="Например: Запала кнопка"></textarea>
+
+  <label>Комментарий Инженера ДТО</label>
+  <textarea id="com">Неисправность подтверждаю. Заключение сделано при просмотре медиа файла неисправности.</textarea>
+
+  <label>Фото или видео (упакуются в ZIP)</label>
+  <input type="file" id="med" multiple accept="image/*,video/*">
+
+  <button type="button" class="btn" id="go">Сформировать PDF и ZIP</button>
+</div>
+<canvas id="cv" width="1240" height="1754" style="display:none"></canvas>
+
+<script>
+const el = id => document.getElementById(id);
+let shops = {}, tmc = {};
+
+function init() {
+  const d = new Date();
+  el('dt').value = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  try {
+    if(localStorage.shops) shops = JSON.parse(localStorage.shops);
+    if(localStorage.tmc) tmc = JSON.parse(localStorage.tmc);
+    ['f1','f2','r3','f3','t3'].forEach(k => { if(localStorage[k]) el(k).value = localStorage[k]; });
+    ['s1','s2','s3'].forEach((k,i) => { if(localStorage[k]) el('st'+(i+1)).innerText = '✓ Подпись сохранена'; });
+  } catch(e){}
+  updDB();
+}
+
+function updDB() {
+  const sc = Object.keys(shops).length, tc = Object.keys(tmc).length;
+  if(sc || tc) {
+    el('db-st').innerText = `✓ В базе: ${sc} маг., ${tc} ТМЦ`;
+    el('dl').innerHTML = Object.entries(tmc).map(([c,n]) => `<option value="${c} — ${n}">`).join('');
+    if(sc && tc) el('cfg').removeAttribute('open');
+  }
+}
+
+el('csv').onchange = async e => {
+  for(const f of e.target.files) {
+    const buf = await f.arrayBuffer();
+    let txt = new TextDecoder('utf-8').decode(buf);
+    if(txt.includes('\uFFFD')) txt = new TextDecoder('windows-1251').decode(buf);
+    const lines = txt.split(/\r?\n/).filter(x => x.trim());
+    if(!lines.length) continue;
+    const sep = lines.at(0).split(';').length > lines.at(0).split(',').length ? ';' : ',';
+    let mode = '';
+    for(const rawLine of lines) {
+      const l = rawLine.replace(/^\uFEFF/,'').trim();
+      // Поддержка нового формата: №80 (ул.Жуковского, 5...)
+      const m = l.match(/^№\s*(\d+)\s*(.*)$/);
+      if(m) {
+        shops[m.at(1)] = `№${m.at(1)} ${m.at(2)}`.trim();
+        continue;
+      }
+      // Поддержка табличного CSV (магазины и ТМЦ)
+      const c = l.split(sep).map(x => x.replace(/^"|"$/g,'').trim());
+      if(c.at(0)==='№' && c.at(1)==='Адрес') { mode='s'; continue; }
+      if(c.at(0)==='Товар.Код' && c.at(1)==='Товар') { mode='t'; continue; }
+      if(mode==='s' && /^\d+$/.test(c.at(0))) shops[c.at(0)] = c.at(2) ? `№${c.at(0)} (${c.at(2)}, ${c.at(1)})` : `№${c.at(0)} (${c.at(1)})`;
+      if(mode==='t' && /^\d+$/.test(c.at(0))) tmc[c.at(0)] = c.at(1);
+    }
+  }
+  try { localStorage.shops = JSON.stringify(shops); localStorage.tmc = JSON.stringify(tmc); } catch(e){}
+  updDB(); el('sh').oninput(); el('tm').oninput();
+};
+
+
+el('sh').oninput = () => {
+  const v = el('sh').value.trim();
+  el('psh').innerText = shops[v] || (v ? `№${v} (не найден)` : 'Введите номер магазина...');
+};
+
+el('tm').oninput = () => {
+  const v = el('tm').value.trim();
+  if(tmc[v]) el('ptm').innerText = `${v} — ${tmc[v]}`;
+  else if(v.includes(' — ')) el('ptm').innerText = v;
+  else {
+    const f = v.length>=2 ? Object.entries(tmc).find(([c,n]) => n.toLowerCase().includes(v.toLowerCase())) : null;
+    el('ptm').innerText = f ? `${f.at(0)} — ${f.at(1)}` : (v || 'Введите код ТМЦ...');
+  }
+};
+
+['f1','f2','r3','f3','t3'].forEach(k => el(k).onchange = () => { try{ localStorage[k] = el(k).value; }catch(e){} });
+['s1','s2','s3'].forEach((k,i) => el(k).onchange = e => {
+  const f = e.target.files.item(0); if(!f) return;
+  const r = new FileReader();
+  r.onload = () => { try{ localStorage[k] = r.result; }catch(e){} el('st'+(i+1)).innerText = '✓ Подпись сохранена'; };
+  r.readAsDataURL(f);
+});
+
+function wrap(ctx, txt, x, y, mw, lh) {
+  const words = txt.split(' '), lines = new Array(); let line = '';
+  for(const w of words) {
+    if(ctx.measureText(line+w+' ').width > mw && line) { lines.push(line.trim()); line = w+' '; }
+    else line += w+' ';
+  }
+  lines.push(line.trim());
+  const sy = y - ((lines.length-1)*lh)/2;
+  lines.forEach((l,i) => ctx.fillText(l, x, sy + i*lh));
+}
+
+function makePDF(jpg) {
+  const bin = atob(jpg.split(',').at(1)), img = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) img[i] = bin.charCodeAt(i);
+  const enc = new TextEncoder(), p = new Array(), o = new Array(); let len = 0;
+  const add = s => { const b = enc.encode(s); p.push(b); len += b.length; };
+  add("%PDF-1.4\n"); o.push(0);
+  o.push(len); add("1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n");
+  o.push(len); add("2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n");
+  o.push(len); add("3 0 obj<</Type/Page/Parent 2 0 R/Resources<</XObject<</I 4 0 R>>>>/MediaBox[0 0 595 842]/Contents 5 0 R>>endobj\n");
+  o.push(len); add(`4 0 obj<</Type/XObject/Subtype/Image/Width 1240/Height 1754/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>stream\n`);
+  p.push(img); len += img.length; add("\nendstream endobj\n");
+  const cs = "q 595 0 0 842 0 0 cm /I Do Q\n";
+  o.push(len); add(`5 0 obj<</Length ${cs.length}>>stream\n${cs}endstream endobj\n`);
+  const xr = len; add("xref\n0 6\n0000000000 65535 f \n");
+  for(let i=1;i<=5;i++) add(String(o.at(i)).padStart(10,'0')+" 00000 n \n");
+  add(`trailer<</Size 6/Root 1 0 R>>startxref\n${xr}\n%%EOF`);
+  const res = new Uint8Array(len); let pos = 0;
+  for(const b of p) { res.set(b, pos); pos += b.length; }
+  return res;
+}
+
+function makeZIP(files) {
+  const tbl = new Uint32Array(256);
+  for(let i=0;i<256;i++){ let c=i; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); tbl[i]=c; }
+  const crc32 = b => { let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=tbl[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+  const enc = new TextEncoder(), lp = new Array(), cp = new Array(); let off = 0;
+  for(const f of files) {
+    const nb = enc.encode(f.n), cr = crc32(f.d);
+    const lh = new Uint8Array(30+nb.length), lv = new DataView(lh.buffer);
+    lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true);
+    lv.setUint32(14,cr,true); lv.setUint32(18,f.d.length,true); lv.setUint32(22,f.d.length,true); lv.setUint16(26,nb.length,true);
+    lh.set(nb,30); lp.push(lh, f.d);
+    const ch = new Uint8Array(46+nb.length), cv = new DataView(ch.buffer);
+    cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true); cv.setUint16(8,0x0800,true);
+    cv.setUint32(16,cr,true); cv.setUint32(20,f.d.length,true); cv.setUint32(24,f.d.length,true); cv.setUint16(28,nb.length,true); cv.setUint32(42,off,true);
+    ch.set(nb,46); cp.push(ch); off += lh.length + f.d.length;
+  }
+  const cds = cp.reduce((s,b)=>s+b.length,0), eo = new Uint8Array(22), ev = new DataView(eo.buffer);
+  ev.setUint32(0,0x06054b50,true); ev.setUint16(8,files.length,true); ev.setUint16(10,files.length,true); ev.setUint32(12,cds,true); ev.setUint32(16,off,true);
+  return new Blob(lp.concat(cp, new Array(eo)), {type:'application/zip'});
+}
+
+el('go').onclick = async () => {
+  el('go').disabled = true; el('go').innerText = 'Создание...';
+  try {
+    const dp = el('dt').value.split('-'), fdt = `${dp.at(2)}.${dp.at(1)}.${dp.at(0)}`, sn = el('sh').value.trim()||'БН';
+    const cv = el('cv'), ctx = cv.getContext('2d');
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,1240,1754); ctx.fillStyle='#000'; ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.textAlign='center';
+ctx.font='bold 34px serif'; ctx.fillText(`Акт фиксации неисправности ТМЦ от ${fdt}`,620,140);
+    ctx.font='26px serif'; ctx.fillText(el('psh').innerText,620,210); ctx.beginPath(); ctx.moveTo(120,222); ctx.lineTo(1120,222); ctx.stroke();
+    ctx.font='italic 18px serif'; ctx.fillText('Магазин (Номер и адрес)',620,245);
+    ctx.font='26px serif'; wrap(ctx,el('ptm').innerText,620,300,980,30); ctx.beginPath(); ctx.moveTo(120,330); ctx.lineTo(1120,330); ctx.stroke();
+    ctx.font='italic 18px serif'; ctx.fillText('Код и наименование ТМЦ',620,353);
+    ctx.font='28px serif'; ctx.fillText('Описание неисправности',620,420); ctx.strokeRect(120,438,1000,190);
+    ctx.font='25px serif'; wrap(ctx,el('dsc').value,620,533,940,32); ctx.font='italic 18px serif'; ctx.fillText('Заполняется системотехником',620,652);
+    ctx.font='28px serif'; ctx.fillText('Комментарий',620,725); ctx.strokeRect(120,743,1000,190);
+    ctx.font='25px serif'; wrap(ctx,el('com').value,620,838,940,32); ctx.font='italic 18px serif'; ctx.fillText('Заполняется Инженером ДТО',620,957);
+    ctx.font='28px serif'; ctx.fillText('Комиссия в составе:',620,1060);
+
+    const rows = new Array(
+      {r:'Системотехник',f:el('f1').value,s:localStorage.s1,t:'',y:1170},
+      {r:'Инженер ДТО',f:el('f2').value,s:localStorage.s2,t:'',y:1290},
+      {r:el('r3').value,f:el('f3').value,s:localStorage.s3,t:el('t3').value,y:1410}
+    );
+    for(const r of rows) {
+      ctx.textAlign='left'; ctx.font='24px serif'; ctx.fillText(r.r,120,r.y);
+      ctx.textAlign='center'; ctx.fillText(r.f,560,r.y); ctx.beginPath(); ctx.moveTo(350,r.y+10); ctx.lineTo(770,r.y+10); ctx.stroke();
+      ctx.font='italic 17px serif'; ctx.fillText('Ф.И.О.',560,r.y+30);
+      if(r.s) {
+        const im = await new Promise(res=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>res(null); i.src=r.s; });
+        if(im) { const k=Math.min(200/im.width,85/im.height); ctx.drawImage(im,975-(im.width*k)/2,r.y-im.height*k+8,im.width*k,im.height*k); }
+      } else if(r.t) { ctx.font='24px serif'; ctx.fillText(r.t,975,r.y); }
+      ctx.beginPath(); ctx.moveTo(850,r.y+10); ctx.lineTo(1100,r.y+10); ctx.stroke();
+      ctx.font='italic 17px serif'; ctx.fillText('Подпись',975,r.y+30);
+    }
+    const zf = new Array({n:`Акт_${sn}_${fdt}.pdf`, d:makePDF(cv.toDataURL('image/jpeg',0.92))});
+    for(const mf of el('med').files) zf.push({n:mf.name, d:new Uint8Array(await mf.arrayBuffer())});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(makeZIP(zf)); a.download = `Акт_${sn}_${fdt}.zip`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  } catch(e) { alert('Ошибка: '+e.message); }
+  el('go').disabled = false; el('go').innerText = 'Сформировать PDF и ZIP';
+};
+init();
+</script>
+</body>
+</html>
+
