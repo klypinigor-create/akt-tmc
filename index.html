@@ -238,13 +238,24 @@ ctx.font='bold 34px serif'; ctx.fillText(`Акт фиксации неиспра
     }
     const zf = new Array({n:`Акт_${sn}_${fdt}.pdf`, d:makePDF(cv.toDataURL('image/jpeg',0.92))});
     for(const mf of el('med').files) zf.push({n:mf.name, d:new Uint8Array(await mf.arrayBuffer())});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(makeZIP(zf)); a.download = `Акт_${sn}_${fdt}.zip`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        const zipBlob = makeZIP(zf);
+    const zipName = `Акт_${sn}_${fdt}.zip`;
+    const zipFile = new File([zipBlob], zipName, { type: 'application/zip' });
+
+    if (navigator.canShare && navigator.canShare({ files: [zipFile] })) {
+      try {
+        await navigator.share({ files: [zipFile], title: zipName, text: `Акт неисправности ТМЦ (магазин №${sn})` });
+      } catch (shareErr) {
+        if (shareErr.name !== 'AbortError') {
+          const a = document.createElement('a'); a.href = URL.createObjectURL(zipBlob); a.download = zipName;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+      }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(zipBlob); a.download = zipName;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
   } catch(e) { alert('Ошибка: '+e.message); }
   el('go').disabled = false; el('go').innerText = 'Сформировать PDF и ZIP';
 };
 init();
-</script>
-</body>
-</html>
-
