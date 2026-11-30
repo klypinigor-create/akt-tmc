@@ -4,6 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Акт неисправности ТМЦ</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%231d4ed8'/%3E%3Cpath d='M136 96h168l72 72v248c0 17.7-14.3 32-32 32H136c-17.7 0-32-14.3-32-32V128c0-17.7 14.3-32 32-32z' fill='%23ffffff'/%3E%3Cpath d='M304 96v72h72z' fill='%23bfdbfe'/%3E%3Crect x='152' y='210' width='130' height='22' rx='11' fill='%2393c5fd'/%3E%3Crect x='152' y='256' width='180' height='22' rx='11' fill='%2393c5fd'/%3E%3Ccircle cx='356' cy='356' r='84' fill='%23dc2626' stroke='%23ffffff' stroke-width='14'/%3E%3Crect x='345' y='306' width='22' height='60' rx='11' fill='%23ffffff'/%3E%3Ccircle cx='356' cy='396' r='13' fill='%23ffffff'/%3E%3Ctext x='220' y='372' font-family='sans-serif' font-weight='900' font-size='54' fill='%231e3a8a' text-anchor='middle'%3EАКТ%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" id="ios-icon">
+<script>
+  window.addEventListener('load', () => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const x = c.getContext('2d');
+    x.fillStyle = '#1d4ed8'; x.fillRect(0, 0, 512, 512);
+    x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(104, 86, 272, 340, 28); x.fill();
+    x.fillStyle = '#1e3a8a'; x.font = '900 72px sans-serif'; x.textAlign = 'center';
+    x.fillText('АКТ', 240, 240); x.font = 'bold 48px sans-serif'; x.fillText('ТМЦ', 240, 305);
+    x.fillStyle = '#dc2626'; x.beginPath(); x.arc(365, 365, 78, 0, Math.PI * 2); x.fill();
+    x.lineWidth = 12; x.strokeStyle = '#ffffff'; x.stroke();
+    x.fillStyle = '#ffffff'; x.fillRect(355, 318, 20, 56);
+    x.beginPath(); x.arc(365, 398, 11, 0, Math.PI * 2); x.fill();
+    document.getElementById('ios-icon').href = c.toDataURL('image/png');
+  });
+</script>
+
 <style>
   body{font-family:sans-serif;background:#f2f4f7;margin:0;padding:12px;color:#1f2937}
   .box{max-width:600px;margin:0 auto;background:#fff;padding:18px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
