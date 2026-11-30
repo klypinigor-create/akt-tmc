@@ -247,7 +247,7 @@ el('go').onclick = async () => {
       ctx.font='italic 17px serif'; ctx.fillText('Ф.И.О.',560,r.y+30);
       if(r.s) {
         const im = await new Promise(res=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>res(null); i.src=r.s; });
-        if(im) { const k=Math.min(200/im.width,85/im.height); ctx.drawImage(im,975-(im.width*k)/2,r.y-im.height*k+8,im.width*k,im.height*k); }
+        if(im) { const k=Math.min(300/im.width,130/im.height); ctx.drawImage(im,975-(im.width*k)/2,r.y-im.height*k+16,im.width*k,im.height*k); }
       } else if(r.t) { ctx.font='24px serif'; ctx.fillText(r.t,975,r.y); }
       ctx.beginPath(); ctx.moveTo(850,r.y+10); ctx.lineTo(1100,r.y+10); ctx.stroke();
       ctx.font='italic 17px serif'; ctx.fillText('Подпись',975,r.y+30);
